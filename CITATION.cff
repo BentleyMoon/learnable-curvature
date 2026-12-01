@@ -8,9 +8,9 @@ authors:
     website: "https://bentleymoon.com"
 type: software
 license: MIT
-version: 1.1.0
+version: 1.2.0
 doi: 10.5281/zenodo.23165431
-date-released: "2026-11-08"
+date-released: "2026-12-01"
 repository-code: "https://github.com/BentleyMoon/learnable-curvature"
 url: "https://bentleymoon.com"
 keywords:
@@ -19,4 +19,5 @@ keywords:
   - curvature
   - cosine attention
   - negative results
+  - model conversion
   - reproducibility

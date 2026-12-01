@@ -214,6 +214,8 @@ def retrofit():
         for c, f in (("cos_Q", "ret_healed"), ("none", "ret_healed"), ("rev", "ret_healed_reverted")):
             rows = arm(d, "cos_Q" if c != "none" else "none", f)
             r[c] = {t: st.mean(x[t] for x in rows) for t in tests}
+        r["per_seed"] = {c: {t: [x[t] for x in arm(d, c, "ret_healed")] for t in tests} for c in ("cos_Q", "none")}
+        r["unmodified"] = load("retrofit/%s/none_seed0.json" % d)["ret_teacher"]   # the same in every file of d
         out[d] = r
     return out
 
@@ -701,6 +703,35 @@ def build():
          "Heal-only, also healed at 512, same seeds",
          "POSITIVE (one model, 2 seeds; the limit moved out to between %d and %d tokens and is still there)"
          % (ls["kv64"][1], ls["kv100"][1])))
+    # C31: what a recall test placed near the healing length would have shown. Near = the longest prompt within
+    # about 1.2 times the healing length (32 pairs after 256-token healing, 64 pairs after 512); beyond = the next.
+    near = [(256, "kv32", m), (512, "kv64", m4)]
+    far = [(256, "kv64", m), (512, "kv100", m4)]
+    near_gap = max(r["none"][t] - r["cos_Q"][t] for _, t, r in near)
+    far_gap = min(r["none"][t] - r["cos_Q"][t] for _, t, r in far)
+    near_x = [ls[t][1] / float(h) for h, t, _ in near]
+    far_x = [ls[t][1] / float(h) for h, t, _ in far]
+    kept_rows.append(
+        ("C31", "Checked near the healing length, recall after the switch looks recovered; just beyond that length the "
+                "recall cost is still there (SmolLM-1.7B with the switch of C28, healed on 256-token and, separately, "
+                "on 512-token sequences).",
+         "Healed at 256: %d pairs (about %d tokens) cosine %.3f against heal-only %.3f; %d pairs (about %d tokens) "
+         "%.3f against %.3f. Healed at 512: %d pairs %.3f against %.3f; %d pairs (about %d tokens) %.3f against %.3f, "
+         "per seed %s against %s. At %.2f to %.2f times the healing length the gap is at most %.2f; at %.2f to %.2f "
+         "times it is at least %.2f. The unmodified model recalls %.3f from 64 pairs and %.3f from 100, and heal-only "
+         "at 512 %.3f and %.3f, so the drop at 100 pairs belongs to the switched layers. Perplexity, on 256-token "
+         "windows, rose %s (healed at 256) and %s (healed at 512)."
+         % (32, ls["kv32"][1], m["cos_Q"]["kv32"], m["none"]["kv32"], 64, ls["kv64"][1], m["cos_Q"]["kv64"],
+            m["none"]["kv64"], 64, m4["cos_Q"]["kv64"], m4["none"]["kv64"], 100, ls["kv100"][1],
+            m4["cos_Q"]["kv100"], m4["none"]["kv100"],
+            " and ".join("%.2f" % x for x in m4["per_seed"]["cos_Q"]["kv100"]),
+            " and ".join("%.2f" % x for x in m4["per_seed"]["none"]["kv100"]),
+            min(near_x), max(near_x), near_gap, min(far_x), max(far_x), far_gap,
+            m4["unmodified"]["kv64"], m4["unmodified"]["kv100"], m4["none"]["kv64"], m4["none"]["kv100"],
+            f2(m["cost"]), f2(m4["cost"])),
+         "retrofit/ret3_smol/, retrofit/ret4_smol/, retrofit/prompt_lengths_20261028.json",
+         "Heal-only at the same healing length, same seeds and step count; the unmodified model",
+         "POSITIVE (one model, one modification, 2 seeds; RETRO4 predictions M1 and M2, registered before the runs)"))
 
     withdrawn = [
         ("W1", "'Learnable curvature': the model finds its own geometry, and that is the source of the gain.",
@@ -742,8 +773,8 @@ def build():
 
 
 LIMITATIONS = [
-    "Every language result except C28-C30 is character-level WikiText-2 (256 byte values, 64-character windows). "
-    "C28-C30 use subword WikiText-2 and synthetic recall and copying prompts; no other corpus or task is tested.",
+    "Every language result except C28-C31 is character-level WikiText-2 (256 byte values, 64-character windows). "
+    "C28-C31 use subword WikiText-2 and synthetic recall and copying prompts; no other corpus or task is tested.",
     "The largest trained model (8 heads x 4 layers, d_model 128) has under 0.9M parameters. Clear gains appear only at d_model 96 (C1, C2 at 3 "
     "layers; C18, C20 at 3 and 6 layers). At d_model 48 no gain was seen (C10) and the sweep's gains are inside "
     "run-to-run spread (C9). Nothing here says how training with the switch from scratch behaves in larger "
@@ -774,7 +805,8 @@ LIMITATIONS = [
     "C24 and C25 rest on two seeds each. C25 covers one corpus at one width and does not settle how the one-head result "
     "scales with depth.",
     "C28-C30 were preregistered (paper/preregistrations/) and ran on a Mac mini (MPS) with "
-    "src/retrofit/exp_retrofit.py, 2 seeds per condition. C30 is SmolLM only; Qwen was not healed at 512 tokens, and "
+    "src/retrofit/exp_retrofit.py, 2 seeds per condition. C30 and C31 are SmolLM only, with one modification (the "
+    "cosine switch); Qwen was not healed at 512 tokens, no other model or modification was tested, and "
     "healing at 1,024 is untested. The preregistrations gave the 64- and 100-pair prompts as about 500 and 900 "
     "tokens; counted afterwards they are about 587 and 911 (results/retrofit/prompt_lengths_20261028.json). No "
     "prediction depended on the lengths.",
