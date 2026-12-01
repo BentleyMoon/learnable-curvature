@@ -18,7 +18,7 @@ and 587 tokens to between 587 and 911. Perplexity on 256-token windows rose 1.55
 show the drop. A recall test run only near the healing length would have passed this model. One model
 and one modification were tested; whether other model conversions behave this way is untested.
 
-**What the curvature claim became.** In March 2026 each attention head of a small transformer was
+**The curvature claim and its controls.** In March 2026 each attention head of a small transformer was
 given one trainable number, kappa (κ), described as the curvature of that head's representation
 space. The controls run since then give these verdicts.
 
